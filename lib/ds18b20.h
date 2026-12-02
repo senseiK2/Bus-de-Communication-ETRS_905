@@ -28,4 +28,8 @@ float	DS18B20_GetTemperature(ONEWIRE_PINOUT* oneWire_Pinout);
 uint8_t	DS18B20_ReadAllMemory(ONEWIRE_PINOUT* oneWire_Pinout, uint8_t* data);
 uint8_t	DS18B20_SetAlarm(ONEWIRE_PINOUT* oneWire_Pinout, int8_t high, int8_t low);
 
+/* Plusieurs capteurs sur le bus : chacun est designe par son identifiant (ROM) */
+uint8_t	DS18B20_ConvertAll(ONEWIRE_PINOUT* oneWire_Pinout);
+float	DS18B20_ReadTemperature(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom);
+
 #endif

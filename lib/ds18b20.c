@@ -98,3 +98,50 @@ uint8_t DS18B20_SetAlarm(ONEWIRE_PINOUT* oneWire_Pinout, int8_t high, int8_t low
 
 	return 1;
 }
+
+
+/* ===== Plusieurs capteurs sur le bus =====
+ * Avec SKIP_ROM, tous les capteurs repondent en meme temps : c'est utile pour lancer la conversion,
+ * mais pas pour lire, car les reponses se melangent. Pour lire, on designe un seul capteur
+ * avec MATCH_ROM suivi de son identifiant. */
+
+
+/**
+ * Lance la conversion de temperature sur tous les capteurs en meme temps, puis attend sa fin.
+ * Fonction bloquante : environ 750 ms (temps de conversion en 12 bits), quel que soit le nombre de capteurs.
+ * @return 1 si au moins un capteur a repondu, 0 sinon
+ */
+uint8_t DS18B20_ConvertAll(ONEWIRE_PINOUT* oneWire_Pinout)
+{
+	if (ONEWIRE_Reset(oneWire_Pinout) == 0)
+		return 0;
+	ONEWIRE_WriteByte(oneWire_Pinout, DS18B20_CMD_SKIP_ROM);
+	ONEWIRE_WriteByte(oneWire_Pinout, DS18B20_CMD_CONVERT_T);
+	SYSTICK_Delay(DS18B20_CONVERSION_TIME_MS);
+
+	return 1;
+}
+
+
+/**
+ * Lit la derniere temperature convertie par un capteur, designe par son identifiant.
+ * A appeler apres DS18B20_ConvertAll().
+ * @param rom identifiant du capteur, 8 octets
+ * @return la temperature en degC, ou DS18B20_ERROR_TEMPERATURE si aucun capteur ne repond
+ */
+float DS18B20_ReadTemperature(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom)
+{
+	uint8_t lsb, msb;
+	int16_t raw;
+
+	if (ONEWIRE_Reset(oneWire_Pinout) == 0)
+		return DS18B20_ERROR_TEMPERATURE;
+	ONEWIRE_MatchRom(oneWire_Pinout, rom);
+	ONEWIRE_WriteByte(oneWire_Pinout, DS18B20_CMD_READ_SCRATCHPAD);
+	lsb = ONEWIRE_ReadByte(oneWire_Pinout);
+	msb = ONEWIRE_ReadByte(oneWire_Pinout);
+	ONEWIRE_Reset(oneWire_Pinout);								// Fin de la lecture, les 7 autres octets sont ignores
+
+	raw = (int16_t)((msb << 8) | lsb);
+	return raw / 16.0f;
+}

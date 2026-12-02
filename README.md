@@ -81,6 +81,7 @@ Les interruptions sont masquées pendant chaque symbole de bit (70 µs au plus),
 |---|---|
 | `ONEWIRE_SearchInit()` | Prépare une nouvelle recherche |
 | `ONEWIRE_SearchNext()` | Trouve le composant suivant. Avec `ONEWIRE_CMD_SEARCH_ROM` (`0xF0`) : tous les composants. Avec `ONEWIRE_CMD_ALARM_SEARCH` (`0xEC`) : seulement ceux en alarme |
+| `ONEWIRE_MatchRom()` | Envoie MATCH_ROM (`0x55`) puis un identifiant : seul ce composant répond à la suite de la transaction |
 
 Utilisation :
 ```c
@@ -104,6 +105,15 @@ Lecture de la température : Reset → SKIP_ROM (`0xCC`) → CONVERT_T (`0x44`) 
 
 Ces fonctions utilisent SKIP_ROM, qui s'adresse à tous les capteurs à la fois : elles ne fonctionnent qu'avec **un seul capteur** sur le fil. Avec deux capteurs, leurs réponses se mélangent.
 
+**Ajout au sujet : plusieurs capteurs sur le fil.** Chaque capteur est désigné par son identifiant, trouvé par la recherche.
+
+| Fonction | Rôle |
+|---|---|
+| `DS18B20_ConvertAll()` | Lance la conversion sur tous les capteurs en même temps (SKIP_ROM + CONVERT_T), puis attend 750 ms |
+| `DS18B20_ReadTemperature()` | Lit la température d'un seul capteur, désigné par son identifiant (MATCH_ROM + READ_SCRATCHPAD) |
+
+La conversion est commune : mesurer deux capteurs prend 750 ms, comme pour un seul.
+
 Écarts avec la séquence du sujet, qui reprend celle du DS1820 du cours :
 - **attente de 750 ms après CONVERT_T au lieu de 10 ms** : c'est le temps de conversion maximal du DS18B20 en 12 bits. Avec 10 ms, on relit l'ancienne valeur (85 °C au démarrage) ;
 - **lecture de 2 octets au lieu d'un** : la température du DS18B20 est codée sur 16 bits signés, au pas de 1/16 °C.
@@ -118,6 +128,7 @@ Le test à compiler se choisit dans `test/test.h`, en changeant la ligne `#defin
 | `TEST_DS18B20_TEMPERATURE` | Lecture de la température toutes les secondes | 18 à 26 °C, qui monte quand on tient le capteur |
 | `TEST_DS18B20_MEMORY` | Lecture des 9 octets de la mémoire toutes les 2 s | Configuration `7F` (12 bits), octets 5 à 7 à `FF 0C 10` |
 | `TEST_ONEWIRE_SEARCH` | Cahier de recette, test 1 : recherche des capteurs toutes les 2 s | Avec 2 capteurs : 2 identifiants différents se terminant par `28`. Avec 1 capteur : 1 seul |
+| `TEST_DS18B20_TWO_SENSORS` | Cahier de recette, test 2 : recherche des capteurs au démarrage, puis température de chacun et écart, environ toutes les secondes | Deux températures proches à l'air ambiant (écart < 1 °C). Seule celle du capteur tenu entre les doigts augmente |
 
 ## Ouvrir le projet
 

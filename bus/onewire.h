@@ -14,6 +14,9 @@ typedef struct {
 #define ONEWIRE_CMD_SEARCH_ROM		0xF0	// Tous les composants
 #define ONEWIRE_CMD_ALARM_SEARCH	0xEC	// Seulement les composants en alarme
 
+/* Commande pour s'adresser a un seul composant, designe par son identifiant */
+#define ONEWIRE_CMD_MATCH_ROM		0x55
+
 #define ONEWIRE_ROM_SIZE			8		// Identifiant unique : 64 bits
 
 /* Etat d'une recherche, conserve d'un appel a l'autre de ONEWIRE_SearchNext() */
@@ -29,6 +32,8 @@ void	ONEWIRE_WriteBit1(ONEWIRE_PINOUT* oneWire_Pinout);
 uint8_t	ONEWIRE_ReadBit(ONEWIRE_PINOUT* oneWire_Pinout);
 void	ONEWIRE_WriteByte(ONEWIRE_PINOUT* oneWire_Pinout, uint8_t data);
 uint8_t	ONEWIRE_ReadByte(ONEWIRE_PINOUT* oneWire_Pinout);
+
+void	ONEWIRE_MatchRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom);
 
 void	ONEWIRE_SearchInit(ONEWIRE_SEARCH* search);
 uint8_t	ONEWIRE_SearchNext(ONEWIRE_PINOUT* oneWire_Pinout, ONEWIRE_SEARCH* search, uint8_t command);

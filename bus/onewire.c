@@ -112,6 +112,19 @@ uint8_t ONEWIRE_ReadByte(ONEWIRE_PINOUT* oneWire_Pinout)
 }
 
 
+/**
+ * Selectionne un seul composant par son identifiant (commande MATCH_ROM), a envoyer juste apres un Reset.
+ * Les autres composants ignorent la suite de la transaction, jusqu'au prochain Reset.
+ * @param rom identifiant du composant, 8 octets (tel que trouve par ONEWIRE_SearchNext)
+ */
+void ONEWIRE_MatchRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom)
+{
+	ONEWIRE_WriteByte(oneWire_Pinout, ONEWIRE_CMD_MATCH_ROM);
+	for (uint8_t i = 0; i < ONEWIRE_ROM_SIZE; i++)
+		ONEWIRE_WriteByte(oneWire_Pinout, rom[i]);
+}
+
+
 /* ===== Recherche des composants presents sur le bus =====
  * Chaque composant a un identifiant unique de 64 bits (ROM). La recherche parcourt ces identifiants
  * bit par bit, comme un arbre binaire (note d'application Maxim AN187) :
