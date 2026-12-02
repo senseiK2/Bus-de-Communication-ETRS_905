@@ -76,3 +76,88 @@ void TEST_Ds18b20Memory(void)
 				data[1], data[0], (int8_t)data[2], (int8_t)data[3], data[4]);
 	}
 }
+
+
+/* ===== Cahier de recette, test 2 : mesure des deux temperatures ===== */
+
+#define TEST_MAX_SENSORS	4		// Au-dela, la lecture du bus est consideree comme incoherente
+
+/* Affiche l'identifiant au format 28-xxxxxxxxxxxx : code famille, puis numero de serie (octets 6 a 1) */
+static void printSensorId(const uint8_t* rom)
+{
+	printf("%02X-", rom[0]);
+	for (int8_t i = 6; i >= 1; i--)
+		printf("%02X", rom[i]);
+}
+
+
+/**
+ * Test 2 du cahier de recette : mesure des deux temperatures.
+ * Au demarrage : recherche des capteurs (SEARCH ROM) et memorisation de leurs identifiants.
+ * Puis environ toutes les secondes : conversion sur tous les capteurs a la fois (SKIP_ROM),
+ * lecture de chaque capteur par son identifiant (MATCH_ROM), affichage des temperatures et de l'ecart.
+ * Attendu : deux temperatures proches a l'air ambiant ; seule celle du capteur tenu entre les doigts augmente.
+ */
+void TEST_Ds18b20TwoSensors(void)
+{
+	uint8_t roms[TEST_MAX_SENSORS][ONEWIRE_ROM_SIZE];
+	float temperatures[TEST_MAX_SENSORS];
+	ONEWIRE_SEARCH search;
+	uint8_t count = 0;
+
+	printf("\r\n=== Test 2 : mesure des deux temperatures ===\r\n");
+
+	/* Recherche des capteurs, recommencee tant qu'aucun capteur n'est trouve */
+	while (count == 0) {
+		ONEWIRE_SearchInit(&search);
+		while (ONEWIRE_SearchNext(&oneWire_Pinout, &search, ONEWIRE_CMD_SEARCH_ROM)) {
+			if (count == TEST_MAX_SENSORS) {
+				printf("Plus de %d capteurs : lecture du bus incoherente, verifier la pull-up\r\n", TEST_MAX_SENSORS);
+				break;
+			}
+			for (uint8_t i = 0; i < ONEWIRE_ROM_SIZE; i++)
+				roms[count][i] = search.rom[i];
+			count++;
+		}
+		if (count == 0) {
+			printf("Aucun capteur trouve\r\n");
+			SYSTICK_Delay(2000);
+		}
+	}
+
+	for (uint8_t s = 0; s < count; s++) {
+		printf("Capteur %d : ", s + 1);
+		printSensorId(roms[s]);
+		printf("\r\n");
+	}
+	printf("\r\n");
+
+	/* Mesures */
+	while(1){
+		if (DS18B20_ConvertAll(&oneWire_Pinout) == 0) {
+			printf("Aucun capteur ne repond\r\n");
+			SYSTICK_Delay(1000);
+			continue;
+		}
+
+		for (uint8_t s = 0; s < count; s++) {
+			temperatures[s] = DS18B20_ReadTemperature(&oneWire_Pinout, roms[s]);
+			printf("Capteur %d :", s + 1);
+			if (temperatures[s] == DS18B20_ERROR_TEMPERATURE)
+				printf(" absent");
+			else
+				printTemperature(temperatures[s]);
+			printf("   ");
+		}
+
+		if (count == 2 && temperatures[0] != DS18B20_ERROR_TEMPERATURE && temperatures[1] != DS18B20_ERROR_TEMPERATURE) {
+			float difference = temperatures[0] - temperatures[1];
+			if (difference < 0) difference = -difference;
+			printf("| Ecart :");
+			printTemperature(difference);
+		}
+		printf("\r\n");
+
+		SYSTICK_Delay(250);
+	}
+}

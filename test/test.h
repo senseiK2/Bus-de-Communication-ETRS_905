@@ -7,9 +7,10 @@
 #define TEST_DS18B20_TEMPERATURE	2	// Librairie DS18B20 : lecture de la temperature (test/test_ds18b20.c)
 #define TEST_DS18B20_MEMORY			3	// Librairie DS18B20 : lecture des 9 octets de la memoire (test/test_ds18b20.c)
 #define TEST_ONEWIRE_SEARCH			4	// Cahier de recette, test 1 : reconnaissance des capteurs (test/test_onewire.c)
+#define TEST_DS18B20_TWO_SENSORS	5	// Cahier de recette, test 2 : mesure des deux temperatures (test/test_ds18b20.c)
 
 /* Test a compiler : changer cette ligne, puis recompiler et flasher */
-#define TEST_SELECTION				TEST_DS18B20_TEMPERATURE
+#define TEST_SELECTION				TEST_DS18B20_TWO_SENSORS
 
 void TEST_Run(void);
 
