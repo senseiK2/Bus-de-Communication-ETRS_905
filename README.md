@@ -11,7 +11,7 @@ Le firmware est organisé en couches, comme la figure 1 du sujet de TP. Chaque c
 ```
 ├── app/                 Application : main.c, puis app.c / app.h
 ├── lib/                 Librairies des composants : ds18b20
-├── bus/                 Drivers des bus : onewire
+├── bus/                 Drivers des bus : onewire (avec recherche des capteurs)
 ├── low_level/
 │   └── stm32/           Drivers bas niveau GPIO, TIMER, USART
 ├── test/                Tests de validation de chaque couche (choix du test dans test.h)
@@ -50,13 +50,15 @@ Modifications apportées à la base :
 
 ### Câblage
 
+Les capteurs se branchent en parallèle sur le même fil :
+
 | DS18B20 | Nucleo-F446RE |
 |---|---|
 | DQ (données) | PA10 (connecteur Arduino D2) |
 | VDD | 3,3 V |
 | GND | GND |
 
-La ligne de données utilise la pull-up interne du STM32 (environ 40 kΩ). Elle suffit pour un seul capteur alimenté par VDD avec un câble court. Pour un câble long ou plusieurs capteurs, il faut une résistance externe de 4,7 kΩ vers 3,3 V (et désactiver la pull-up interne).
+`GPIO_Init()` active la pull-up interne du STM32 (environ 40 kΩ). Elle suffit pour un seul capteur alimenté par VDD avec un câble court. Avec deux capteurs, il faut ajouter une résistance de 4,7 kΩ entre PA10 et 3,3 V : avec la seule pull-up interne, la recherche des capteurs lisait des identifiants faux.
 
 ### Driver One-Wire (`bus/onewire.c`)
 
@@ -73,6 +75,22 @@ Fonctions demandées par le sujet. La broche est passée dans une structure `ONE
 
 Les interruptions sont masquées pendant chaque symbole de bit (70 µs au plus), pour qu'un tick SysTick n'allonge pas un symbole de quelques microsecondes.
 
+**Ajout au sujet : recherche des composants du bus.** Chaque composant One-Wire a un identifiant unique de 64 bits (ROM). La recherche permet de découvrir les identifiants de tous les capteurs branchés, sans les connaître à l'avance (algorithme de la note d'application Maxim AN187).
+
+| Fonction | Rôle |
+|---|---|
+| `ONEWIRE_SearchInit()` | Prépare une nouvelle recherche |
+| `ONEWIRE_SearchNext()` | Trouve le composant suivant. Avec `ONEWIRE_CMD_SEARCH_ROM` (`0xF0`) : tous les composants. Avec `ONEWIRE_CMD_ALARM_SEARCH` (`0xEC`) : seulement ceux en alarme |
+
+Utilisation :
+```c
+ONEWIRE_SEARCH search;
+ONEWIRE_SearchInit(&search);
+while (ONEWIRE_SearchNext(&oneWire_Pinout, &search, ONEWIRE_CMD_SEARCH_ROM)) {
+	// search.rom contient l'identifiant du composant trouvé
+}
+```
+
 ### Librairie DS18B20 (`lib/ds18b20.c`)
 
 | Fonction | Rôle |
@@ -83,6 +101,8 @@ Les interruptions sont masquées pendant chaque symbole de bit (70 µs au plus),
 | `DS18B20_SetAlarm()` | Enregistre les seuils d'alerte haut et bas en EEPROM |
 
 Lecture de la température : Reset → SKIP_ROM (`0xCC`) → CONVERT_T (`0x44`) → attente → Reset → SKIP_ROM → READ_SCRATCHPAD (`0xBE`) → lecture de 2 octets.
+
+Ces fonctions utilisent SKIP_ROM, qui s'adresse à tous les capteurs à la fois : elles ne fonctionnent qu'avec **un seul capteur** sur le fil. Avec deux capteurs, leurs réponses se mélangent.
 
 Écarts avec la séquence du sujet, qui reprend celle du DS1820 du cours :
 - **attente de 750 ms après CONVERT_T au lieu de 10 ms** : c'est le temps de conversion maximal du DS18B20 en 12 bits. Avec 10 ms, on relit l'ancienne valeur (85 °C au démarrage) ;
@@ -97,6 +117,7 @@ Le test à compiler se choisit dans `test/test.h`, en changeant la ligne `#defin
 | `TEST_ONEWIRE_RESET` | Reset toutes les secondes | « capteur present » avec le capteur, « aucun capteur » sans |
 | `TEST_DS18B20_TEMPERATURE` | Lecture de la température toutes les secondes | 18 à 26 °C, qui monte quand on tient le capteur |
 | `TEST_DS18B20_MEMORY` | Lecture des 9 octets de la mémoire toutes les 2 s | Configuration `7F` (12 bits), octets 5 à 7 à `FF 0C 10` |
+| `TEST_ONEWIRE_SEARCH` | Cahier de recette, test 1 : recherche des capteurs toutes les 2 s | Avec 2 capteurs : 2 identifiants différents se terminant par `28`. Avec 1 capteur : 1 seul |
 
 ## Ouvrir le projet
 

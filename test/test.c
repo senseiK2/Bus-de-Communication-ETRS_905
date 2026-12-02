@@ -17,6 +17,8 @@ void TEST_Run(void)
 	TEST_Ds18b20Temperature();
 #elif TEST_SELECTION == TEST_DS18B20_MEMORY
 	TEST_Ds18b20Memory();
+#elif TEST_SELECTION == TEST_ONEWIRE_SEARCH
+	TEST_OneWireSearch();
 #endif
 
 	printf("Test %d inconnu\r\n", TEST_SELECTION);
