@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include "test.h"
 #include "test_onewire.h"
+#include "test_ds18b20.h"
 
 /**
  * Lance le test choisi par TEST_SELECTION dans test.h.
@@ -12,6 +13,10 @@ void TEST_Run(void)
 {
 #if TEST_SELECTION == TEST_ONEWIRE_RESET
 	TEST_OneWireReset();
+#elif TEST_SELECTION == TEST_DS18B20_TEMPERATURE
+	TEST_Ds18b20Temperature();
+#elif TEST_SELECTION == TEST_DS18B20_MEMORY
+	TEST_Ds18b20Memory();
 #elif TEST_SELECTION == TEST_ONEWIRE_SEARCH
 	TEST_OneWireSearch();
 #endif
