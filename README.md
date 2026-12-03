@@ -9,7 +9,8 @@ Cible : carte Nucleo-F446RE (STM32F446RE), programmée en registres (CMSIS), san
 Le firmware est organisé en couches, comme la figure 1 du sujet de TP. Chaque couche n'appelle que la couche juste en dessous.
 
 ```
-├── app/                 Application : main.c, puis app.c / app.h
+├── app/                 Application : main.c, app.c / app.h
+├── wrapper/             Lien entre l'application et le matériel : wrapper.c / wrapper.h
 ├── lib/                 Librairies des composants : ds18b20
 ├── bus/                 Drivers des bus : onewire (avec recherche des capteurs)
 ├── low_level/
@@ -23,7 +24,8 @@ Le firmware est organisé en couches, comme la figure 1 du sujet de TP. Chaque c
 
 | Couche | Dossier | Rôle | Exemple |
 |---|---|---|---|
-| Application | `app/` | Ce que fait le projet | `APP_GetTemperature()` |
+| Application | `app/` | Ce que fait le projet, sans connaître le capteur ni les broches | `APP_Run()` |
+| Wrapper | `wrapper/` | Relie l'application au matériel : seul fichier à modifier pour changer de capteur | `WRAPPER_SetAlarm()` appelle `DS18B20_SetAlarmRom()` |
 | Librairie composant | `lib/` | Commandes et format de données d'un composant précis | `DS18B20_GetTemperature()` |
 | Driver de bus | `bus/` | Protocole d'un bus, quel que soit le composant | `ONEWIRE_WriteByte()` |
 | Bas niveau | `low_level/stm32/` | Périphériques du STM32 (broches, temporisations) | `GPIO_ResetPin()`, `DWT_Delay()` |
@@ -113,6 +115,9 @@ Ces fonctions utilisent SKIP_ROM, qui s'adresse à tous les capteurs à la fois 
 | `DS18B20_ReadTemperature()` | Lit la température d'un seul capteur, désigné par son identifiant (MATCH_ROM + READ_SCRATCHPAD) |
 | `DS18B20_ReadAllMemoryRom()` | Lit les 9 octets de la mémoire d'un seul capteur, dont ses seuils TH et TL |
 | `DS18B20_SetAlarmRom()` | Enregistre les seuils d'un seul capteur (MATCH_ROM + WRITE_SCRATCHPAD, puis MATCH_ROM + COPY_SCRATCHPAD). Les autres capteurs gardent les leurs |
+| `DS18B20_GetAlarmRom()` | Lit les seuils haut et bas d'un capteur |
+| `DS18B20_FindSensors()` | Trouve les capteurs du bus et range leurs identifiants (enveloppe SEARCH ROM) |
+| `DS18B20_IsInAlarm()` | Indique si un capteur est en alarme (enveloppe ALARM SEARCH) |
 
 La conversion est commune : mesurer deux capteurs prend 750 ms, comme pour un seul.
 
@@ -132,9 +137,32 @@ Les deux broches des LED sont configurées en sortie dans `GPIO_Init()`. PB4 a �
 - **attente de 750 ms après CONVERT_T au lieu de 10 ms** : c'est le temps de conversion maximal du DS18B20 en 12 bits. Avec 10 ms, on relit l'ancienne valeur (85 °C au démarrage) ;
 - **lecture de 2 octets au lieu d'un** : la température du DS18B20 est codée sur 16 bits signés, au pas de 1/16 °C.
 
+## Application et wrapper
+
+**Application (`app/app.c`)** : surveillance de température. Chaque capteur a sa plage autorisée et sa LED d'alarme. Un appui long sur le bouton enregistre de nouvelles plages à partir de la température actuelle (capteur 1 : ambiante + 2 °C, capteur 2 : ambiante + 5 °C, seuil bas à ambiante − 10 °C). Elle n'appelle que des fonctions `WRAPPER_` : elle ne connaît ni le DS18B20, ni le One-Wire, ni les broches.
+
+| Fonction | Rôle |
+|---|---|
+| `APP_Init()` | Trouve les capteurs et affiche la plage de chacun |
+| `APP_Run()` | Une mesure : températures, alarmes, LED, bouton. Appelée en boucle par `main.c` |
+
+**Wrapper (`wrapper/wrapper.c`)** : seul fichier qui connaît le matériel (DS18B20 sur PA10, LED sur PB5 et PB10, bouton B1). Les capteurs sont désignés par un numéro (0, 1…).
+
+| Fonction | Appelle |
+|---|---|
+| `WRAPPER_SensorInit()` | `DS18B20_FindSensors()` |
+| `WRAPPER_Measure()` | `DS18B20_ConvertAll()` |
+| `WRAPPER_GetTemperature(capteur)` | `DS18B20_ReadTemperature()` |
+| `WRAPPER_SetAlarm(capteur, haut, bas)` | `DS18B20_SetAlarmRom()` |
+| `WRAPPER_GetAlarm(capteur, &haut, &bas)` | `DS18B20_GetAlarmRom()` |
+| `WRAPPER_IsInAlarm(capteur)` | `DS18B20_IsInAlarm()` |
+| `WRAPPER_SetLed()`, `WRAPPER_ButtonPressed()`, `WRAPPER_Delay()` | `GPIO_SetPin()` / `GPIO_ResetPin()`, `GPIO_ReadPin()`, `SYSTICK_Delay()` |
+
+Pour changer de capteur, il suffit de réécrire le contenu de ces fonctions. Avec des fonctions vides, le projet compile toujours : l'application ne fait simplement rien.
+
 ## Tests
 
-Le test à compiler se choisit dans `test/test.h`, en changeant la ligne `#define TEST_SELECTION`. Avec `TEST_AUCUN`, le programme principal s'exécute. Les résultats s'affichent sur le port série du ST-Link (115200 bauds, 8N1).
+Le test à compiler se choisit dans `test/test.h`, en changeant la ligne `#define TEST_SELECTION`. Avec `TEST_AUCUN`, l'application s'exécute. Les résultats s'affichent sur le port série du ST-Link (115200 bauds, 8N1).
 
 | Test | Ce qu'il fait | Résultat attendu |
 |---|---|---|
@@ -143,7 +171,7 @@ Le test à compiler se choisit dans `test/test.h`, en changeant la ligne `#defin
 | `TEST_DS18B20_MEMORY` | Lecture des 9 octets de la mémoire toutes les 2 s | Configuration `7F` (12 bits), octets 5 à 7 à `FF 0C 10` |
 | `TEST_ONEWIRE_SEARCH` | Cahier de recette, test 1 : recherche des capteurs toutes les 2 s | Avec 2 capteurs : 2 identifiants différents se terminant par `28`. Avec 1 capteur : 1 seul |
 | `TEST_DS18B20_TWO_SENSORS` | Cahier de recette, test 2 : recherche des capteurs au démarrage, puis température de chacun et écart, environ toutes les secondes | Deux températures proches à l'air ambiant (écart < 1 °C). Seule celle du capteur tenu entre les doigts augmente |
-| `TEST_DS18B20_ALARM` | Cahier de recette, test 3 : plages enregistrées affichées au démarrage, nouvelles plages par appui long sur B1 (capteur 1 : ambiante + 2 °C, capteur 2 : ambiante + 5 °C), LED allumée pour chaque capteur en alarme | En chauffant les deux capteurs de 3 °C, seule la LED du capteur 1 s'allume, puis s'éteint au retour sous le seuil. Après une coupure de courant, les plages affichées au démarrage sont identiques |
+| `TEST_DS18B20_ALARM` | Cahier de recette, test 3 : lance l'application | En chauffant les deux capteurs de 3 °C, seule la LED du capteur 1 s'allume. Après une coupure de courant, les plages affichées au démarrage sont identiques |
 
 ## Ouvrir le projet
 
@@ -153,6 +181,3 @@ Le test à compiler se choisit dans `test/test.h`, en changeant la ligne `#defin
 
 Les chemins d'include et les dossiers compilés sont déjà réglés dans le projet.
 
-## Test de la mise en place
-
-Avec `TEST_AUCUN`, la LED LD2 clignote et « Hello » s'affiche chaque seconde sur le port série du ST-Link (115200 bauds, 8N1).

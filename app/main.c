@@ -7,6 +7,7 @@
 #include "timer.h"
 #include "util.h"
 #include "test.h"
+#include "app.h"
 
 
 int main(void)
@@ -21,9 +22,8 @@ int main(void)
 	TEST_Run();				// Test choisi dans test/test.h, ne revient pas
 #endif
 
+	APP_Init();
 	while(1){
-		SYSTICK_Delay(1000);
-		GPIOA->ODR ^= 1<<5;
-		printf("Hello\r\n");
+		APP_Run();
 	}
 }
