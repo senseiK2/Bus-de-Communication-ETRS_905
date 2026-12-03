@@ -15,6 +15,10 @@ void GPIO_Init(void){
 	GPIOA->OTYPER |= 1 << 10;				// PA10 Open drain
 	GPIOA->PUPDR |= 1 << 20;				// PA10 Pull-up interne
 
+	RCC->AHB1ENR |= RCC_AHB1ENR_GPIOBEN;	// Horloge du port B
+	GPIOB->MODER |= OUTPUT_MODE << 10;		// PB5 Output LED capteur 1 (D4)
+	GPIOB->MODER |= OUTPUT_MODE << 20;		// PB10 Output LED capteur 2 (D6)
+
 }
 
 

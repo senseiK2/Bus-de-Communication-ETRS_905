@@ -145,3 +145,52 @@ float DS18B20_ReadTemperature(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom
 	raw = (int16_t)((msb << 8) | lsb);
 	return raw / 16.0f;
 }
+
+
+/**
+ * Lit les 9 octets du scratchpad d'un capteur, designe par son identifiant.
+ * Meme contenu que DS18B20_ReadAllMemory() : [2] seuil haut TH, [3] seuil bas TL, [4] configuration...
+ * @param rom identifiant du capteur, 8 octets
+ * @param data tableau d'au moins DS18B20_SCRATCHPAD_SIZE octets
+ * @return 1 si la lecture a eu lieu, 0 si aucun capteur ne repond
+ */
+uint8_t DS18B20_ReadAllMemoryRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom, uint8_t* data)
+{
+	if (ONEWIRE_Reset(oneWire_Pinout) == 0)
+		return 0;
+	ONEWIRE_MatchRom(oneWire_Pinout, rom);
+	ONEWIRE_WriteByte(oneWire_Pinout, DS18B20_CMD_READ_SCRATCHPAD);
+	for (uint8_t i = 0; i < DS18B20_SCRATCHPAD_SIZE; i++)
+		data[i] = ONEWIRE_ReadByte(oneWire_Pinout);
+
+	return 1;
+}
+
+
+/**
+ * Enregistre les seuils d'alerte haut et bas (en degC entiers) d'un seul capteur, designe par son identifiant.
+ * Meme sequence que DS18B20_SetAlarm(), avec MATCH_ROM a la place de SKIP_ROM : les autres capteurs
+ * gardent leurs propres seuils.
+ * @param rom identifiant du capteur, 8 octets
+ * @return 1 si l'ecriture a eu lieu, 0 si aucun capteur ne repond
+ */
+uint8_t DS18B20_SetAlarmRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom, int8_t high, int8_t low)
+{
+	/* Ecriture de TH, TL et de la configuration dans le scratchpad */
+	if (ONEWIRE_Reset(oneWire_Pinout) == 0)
+		return 0;
+	ONEWIRE_MatchRom(oneWire_Pinout, rom);
+	ONEWIRE_WriteByte(oneWire_Pinout, DS18B20_CMD_WRITE_SCRATCHPAD);
+	ONEWIRE_WriteByte(oneWire_Pinout, (uint8_t)high);
+	ONEWIRE_WriteByte(oneWire_Pinout, (uint8_t)low);
+	ONEWIRE_WriteByte(oneWire_Pinout, DS18B20_CONFIG_12BITS);
+
+	/* Copie du scratchpad en EEPROM */
+	if (ONEWIRE_Reset(oneWire_Pinout) == 0)
+		return 0;
+	ONEWIRE_MatchRom(oneWire_Pinout, rom);
+	ONEWIRE_WriteByte(oneWire_Pinout, DS18B20_CMD_COPY_SCRATCHPAD);
+	SYSTICK_Delay(10);											// Ecriture EEPROM : 10 ms max
+
+	return 1;
+}
