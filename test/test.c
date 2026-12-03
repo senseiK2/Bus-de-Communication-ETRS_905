@@ -21,6 +21,8 @@ void TEST_Run(void)
 	TEST_OneWireSearch();
 #elif TEST_SELECTION == TEST_DS18B20_TWO_SENSORS
 	TEST_Ds18b20TwoSensors();
+#elif TEST_SELECTION == TEST_DS18B20_ALARM
+	TEST_Ds18b20Alarm();
 #endif
 
 	printf("Test %d inconnu\r\n", TEST_SELECTION);
