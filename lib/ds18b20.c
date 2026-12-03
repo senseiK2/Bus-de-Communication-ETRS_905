@@ -194,3 +194,63 @@ uint8_t DS18B20_SetAlarmRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom, 
 
 	return 1;
 }
+
+
+/**
+ * Lit les seuils d'alerte d'un capteur.
+ * @return 1 si la lecture a eu lieu, 0 si aucun capteur ne repond
+ */
+uint8_t DS18B20_GetAlarmRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom, int8_t* high, int8_t* low)
+{
+	uint8_t data[DS18B20_SCRATCHPAD_SIZE];
+
+	if (DS18B20_ReadAllMemoryRom(oneWire_Pinout, rom, data) == 0)
+		return 0;
+	*high = (int8_t)data[2];
+	*low = (int8_t)data[3];
+
+	return 1;
+}
+
+
+/**
+ * Cherche les capteurs du bus (SEARCH ROM) et range leurs identifiants dans roms.
+ * @return le nombre de capteurs trouves (au plus max)
+ */
+uint8_t DS18B20_FindSensors(ONEWIRE_PINOUT* oneWire_Pinout, uint8_t roms[][ONEWIRE_ROM_SIZE], uint8_t max)
+{
+	ONEWIRE_SEARCH search;
+	uint8_t count = 0;
+
+	ONEWIRE_SearchInit(&search);
+	while (count < max && ONEWIRE_SearchNext(oneWire_Pinout, &search, ONEWIRE_CMD_SEARCH_ROM)) {
+		for (uint8_t i = 0; i < ONEWIRE_ROM_SIZE; i++)
+			roms[count][i] = search.rom[i];
+		count++;
+	}
+	return count;
+}
+
+
+/**
+ * Indique si un capteur est en alarme (derniere mesure >= seuil haut ou <= seuil bas).
+ * Le capteur fait lui-meme la comparaison : seuls les capteurs en alarme repondent a ALARM SEARCH.
+ * A appeler apres une conversion.
+ * @return 1 si le capteur est en alarme, 0 sinon
+ */
+uint8_t DS18B20_IsInAlarm(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom)
+{
+	ONEWIRE_SEARCH search;
+	uint8_t same;
+
+	ONEWIRE_SearchInit(&search);
+	while (ONEWIRE_SearchNext(oneWire_Pinout, &search, ONEWIRE_CMD_ALARM_SEARCH)) {
+		same = 1;
+		for (uint8_t i = 0; i < ONEWIRE_ROM_SIZE; i++)
+			if (search.rom[i] != rom[i])
+				same = 0;
+		if (same)
+			return 1;
+	}
+	return 0;
+}

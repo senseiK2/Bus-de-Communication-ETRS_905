@@ -33,5 +33,8 @@ uint8_t	DS18B20_ConvertAll(ONEWIRE_PINOUT* oneWire_Pinout);
 float	DS18B20_ReadTemperature(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom);
 uint8_t	DS18B20_ReadAllMemoryRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom, uint8_t* data);
 uint8_t	DS18B20_SetAlarmRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom, int8_t high, int8_t low);
+uint8_t	DS18B20_GetAlarmRom(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom, int8_t* high, int8_t* low);
+uint8_t	DS18B20_FindSensors(ONEWIRE_PINOUT* oneWire_Pinout, uint8_t roms[][ONEWIRE_ROM_SIZE], uint8_t max);
+uint8_t	DS18B20_IsInAlarm(ONEWIRE_PINOUT* oneWire_Pinout, const uint8_t* rom);
 
 #endif
